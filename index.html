@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cek Status Order</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      color: #2d3748;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      color: #2b6cb0;
+      margin-bottom: 0.4rem;
+    }
+
+    header p {
+      color: #718096;
+      font-size: 0.95rem;
+    }
+
+    .search-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 1.8rem 2rem;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .search-row input {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-row input:focus {
+      border-color: #3182ce;
+    }
+
+    .search-row button {
+      padding: 0.65rem 1.3rem;
+      background: #3182ce;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .search-row button:hover {
+      background: #2b6cb0;
+    }
+
+    .search-row button:disabled {
+      background: #a0aec0;
+      cursor: not-allowed;
+    }
+
+    #status-msg {
+      margin-top: 0.9rem;
+      font-size: 0.88rem;
+      color: #718096;
+      min-height: 1.2em;
+    }
+
+    #results {
+      margin-top: 1.5rem;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .no-result {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 1.4rem 1.8rem;
+      color: #e53e3e;
+      font-size: 0.97rem;
+    }
+
+    .result-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 1.2rem 1.5rem;
+      margin-bottom: 0.9rem;
+      border-left: 4px solid #3182ce;
+    }
+
+    .result-card .field {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.2rem 0.6rem;
+      margin-bottom: 0.45rem;
+      font-size: 0.95rem;
+    }
+
+    .result-card .field:last-child { margin-bottom: 0; }
+
+    .result-card .label {
+      font-weight: 600;
+      color: #4a5568;
+      min-width: 70px;
+    }
+
+    .result-card .value {
+      color: #2d3748;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-ordered   { background: #c6f6d5; color: #22543d; }
+    .badge-done      { background: #bee3f8; color: #1a365d; }
+    .badge-pending   { background: #feebc8; color: #7b341e; }
+    .badge-cancelled { background: #fed7d7; color: #742a2a; }
+    .badge-default   { background: #e2e8f0; color: #4a5568; }
+
+    .tab-label {
+      font-size: 0.75rem;
+      color: #a0aec0;
+      margin-bottom: 0.25rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      font-size: 0.8rem;
+      color: #a0aec0;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Cek Status Order</h1>
+  <p>Cari status pesananmu berdasarkan nama</p>
+</header>
+
+<div class="search-card">
+  <div class="search-row">
+    <input
+      id="name-input"
+      type="text"
+      placeholder="Masukkan nama kamu…"
+      autocomplete="off"
+      autofocus
+    />
+    <button id="search-btn" onclick="handleSearch()">Cari</button>
+  </div>
+  <div id="status-msg"></div>
+</div>
+
+<div id="results"></div>
+
+<footer>Data diambil langsung dari Google Sheets · Rekap Barang PO</footer>
+
+<script>
+  // ── Configuration ──────────────────────────────────────────────────
+  const SHEET_ID = '1II1chAq09MF7PlaBNpOoUKcTo_QxsWCutz7AlIxm5r8';
+
+  // Add or remove tab names here to include new monthly sheets.
+  const TABS = ['Mar 26', 'April 26', 'Mei 26'];
+
+  // Column positions in the spreadsheet (0-indexed, A=0)
+  const COL_NAMA    = 0;   // A
+  const COL_PESANAN = 1;   // B
+  const COL_STATUS  = 13;  // N
+  // ───────────────────────────────────────────────────────────────────
+
+  const input      = document.getElementById('name-input');
+  const searchBtn  = document.getElementById('search-btn');
+  const statusMsg  = document.getElementById('status-msg');
+  const resultsDiv = document.getElementById('results');
+
+  // Allow pressing Enter to trigger search
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') handleSearch(); });
+
+  async function fetchTab(tab) {
+    // Use Google Visualization Query API (works for public sheets, no auth needed).
+    // We select only columns A (Nama), B (Pesanan), and N (Status).
+    const query = encodeURIComponent('select A,B,N');
+    const url =
+      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq` +
+      `?tqx=out:json&sheet=${encodeURIComponent(tab)}&tq=${query}`;
+
+    const res  = await fetch(url);
+    const text = await res.text();
+
+    // The response is JSONP-like: google.visualization.Query.setResponse({…});
+    // Strip the wrapper to get plain JSON.
+    const jsonStr = text.replace(/^[^\(]+\(/, '').replace(/\);\s*$/, '');
+    const data    = JSON.parse(jsonStr);
+
+    if (data.status !== 'ok' || !data.table) return [];
+
+    const rows = data.table.rows || [];
+    // table.cols after the SELECT query: index 0 = A (Nama), 1 = B (Pesanan), 2 = N (Status)
+    return rows.map(row => ({
+      tab,
+      nama:    cellValue(row.c, 0),
+      pesanan: cellValue(row.c, 1),
+      status:  cellValue(row.c, 2),
+    }));
+  }
+
+  function cellValue(cells, idx) {
+    if (!cells || cells[idx] == null) return '';
+    const cell = cells[idx];
+    return cell == null ? '' : String(cell.v ?? cell.f ?? '').trim();
+  }
+
+  function statusBadge(status) {
+    const s = status.toLowerCase();
+    let cls = 'badge-default';
+    if (s.includes('ordered'))   cls = 'badge-ordered';
+    else if (s.includes('done') || s.includes('selesai')) cls = 'badge-done';
+    else if (s.includes('cancel')) cls = 'badge-cancelled';
+    else if (s.includes('pending') || s.includes('proses')) cls = 'badge-pending';
+    return `<span class="badge ${cls}">${escHtml(status) || '–'}</span>`;
+  }
+
+  function escHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function handleSearch() {
+    const query = input.value.trim();
+    if (!query) return;
+
+    searchBtn.disabled = true;
+    statusMsg.textContent = 'Mengambil data…';
+    resultsDiv.innerHTML  = '';
+
+    try {
+      // Fetch all tabs in parallel
+      const allRows = (await Promise.all(TABS.map(fetchTab))).flat();
+
+      // Case-insensitive, partial-name match
+      const needle  = query.toLowerCase();
+      const matches = allRows.filter(r => r.nama.toLowerCase().includes(needle));
+
+      statusMsg.textContent = '';
+
+      if (matches.length === 0) {
+        resultsDiv.innerHTML =
+          `<div class="no-result">❌ No order found for this name.</div>`;
+      } else {
+        resultsDiv.innerHTML = matches.map(m => `
+          <div class="result-card">
+            <div class="tab-label">📅 ${escHtml(m.tab)}</div>
+            <div class="field">
+              <span class="label">Nama</span>
+              <span class="value">${escHtml(m.nama)}</span>
+            </div>
+            <div class="field">
+              <span class="label">Pesanan</span>
+              <span class="value">${escHtml(m.pesanan)}</span>
+            </div>
+            <div class="field">
+              <span class="label">Status</span>
+              <span class="value">${statusBadge(m.status)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    } catch (err) {
+      statusMsg.textContent = '⚠️ Gagal mengambil data. Coba lagi.';
+      console.error(err);
+    } finally {
+      searchBtn.disabled = false;
+    }
+  }
+</script>
+
+</body>
+</html>
