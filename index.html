@@ -196,9 +196,10 @@
   const TABS = ['Mar 26', 'April 26', 'Mei 26'];
 
   // Column positions in the spreadsheet (0-indexed, A=0)
-  // (Nama = B, Pesanan = D, Status = N)
+  // (Nama = B, Pesanan = D, Variasi = E, Status = N)
   const COL_NAMA    = 1;   // B
   const COL_PESANAN = 3;   // D
+  const COL_VARIASI = 4;   // E
   const COL_STATUS  = 13;  // N
   // ─────────────────────────────────────────────────────────────────
 
@@ -212,8 +213,8 @@
 
   async function fetchTab(tab) {
     // Use Google Visualization Query API (works for public sheets, no auth needed).
-    // We select only columns B (Nama), D (Pesanan), and N (Status).
-    const query = encodeURIComponent('select B,D,N');
+    // We select only columns B (Nama), D (Pesanan), E (Variasi), and N (Status).
+    const query = encodeURIComponent('select B,D,E,N');
     const url =
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq` +
       `?tqx=out:json&sheet=${encodeURIComponent(tab)}&tq=${query}`;
@@ -229,12 +230,13 @@
     if (data.status !== 'ok' || !data.table) return [];
 
     const rows = data.table.rows || [];
-    // table.cols after the SELECT query: index 0 = B (Nama), 1 = D (Pesanan), 2 = N (Status)
+    // table.cols after the SELECT query: index 0 = B (Nama), 1 = D (Pesanan), 2 = E (Variasi), 3 = N (Status)
     return rows.map(row => ({
       tab,
       nama:    cellValue(row.c, 0),
       pesanan: cellValue(row.c, 1),
-      status:  cellValue(row.c, 2),
+      variasi: cellValue(row.c, 2),
+      status:  cellValue(row.c, 3),
     }));
   }
 
@@ -294,6 +296,10 @@
             <div class="field">
               <span class="label">Pesanan</span>
               <span class="value">${escHtml(m.pesanan)}</span>
+            </div>
+            <div class="field">
+              <span class="label">Variasi</span>
+              <span class="value">${escHtml(m.variasi) || '–'}</span>
             </div>
             <div class="field">
               <span class="label">Status</span>
